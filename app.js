@@ -203,10 +203,10 @@ function startGame(level, n) {
   }
   gridEl.addEventListener("pointerdown", e => { const c = cellAt(e); if (c && G) { drag = { from: c, to: c }; } });
   gridEl.addEventListener("pointermove", e => { const c = drag && cellAt(e); if (c && (c[0] !== drag.to[0] || c[1] !== drag.to[1])) { drag.to = c; drawLines(); } });
-  leftEl = el("h2", {}); const words = el("div", { id: "words" });
+  leftEl = el("h2", {}); const words = el("div", { id: "words", role: "group", "aria-label": "Words to look for" });
   wordEls = g.p.words.map(w => { const b = btn(w.show, () => { if (G) run(G.hint(w)); }, "Press for a hint"); b.classList.add("word"); b._w = w; words.appendChild(b); return b; });
   const ask = (label, fn, desc) => btn(label, () => { if (G) run(fn()); }, desc);
-  const ears = el("details", {}, [el("summary", { text: "Buttons that read to you" }), el("div", { cls: "row" }, [ask("Read the row", () => G.line("row"), "Key 1"), ask("Read the column", () => G.line("column"), "Key 2"), ask("Slanting down", () => G.line("down"), "Key 3"), ask("Slanting up", () => G.line("up"), "Key 4"), ask("Letters around me", () => G.around(), "Key 5"), ask("Where am I", () => G.where(), "Key 6"), ask("Words left", () => G.list(), "Key 7"), ask("Spell a word", () => G.spell(), "Key 0")])]);
+  const ears = el("details", {}, [el("summary", { text: "Buttons that read to you" }), el("div", { cls: "row" }, [ask("Read the row", () => G.line("row"), "Key 1"), ask("Read the column", () => G.line("column"), "Key 2"), ask("Slanting down", () => G.line("down"), "Key 3"), ask("Slanting up", () => G.line("up"), "Key 4"), ask("Letters around me", () => G.around(), "Key 5"), ask("Where am I", () => G.where(), "Key 6"), ask("Words left", () => G.list(), "Key 7. W opens the list"), ask("Spell a word", () => G.spell(), "Key 0")])]);
   ears.open = !!(native && native.isScreenReaderOn && native.isScreenReaderOn());
   page("play", g.title(), [p_("Theme: " + g.p.about + ". " + LEVELS[level].how), el("div", { id: "board" }, [gridEl, el("div", { id: "side" }, [leftEl, words, el("div", { cls: "row" }, [ask("Hint", () => G.hint(), "Key 8"), btn("How to play", keysHelp, "Key 9"), btn("Leave the puzzle", leaveGame, "Escape. What you found is kept")]), ears])])], gridEl, leaveGame);
   G = g; music(null); persist(); refresh(); run(G.intro());
@@ -234,8 +234,19 @@ function refresh() {
 function toGrid() { if (S.speech) { if (document.activeElement !== gridEl) gridEl.focus({ preventScroll: true }); } else cells[G.r * G.p.size + G.c].focus({ preventScroll: true }); }
 function leaveGame() { const l = G.level; stopGame(); open("level", l); }
 function keysHelp() { say(HELP_KEYS.join(" "), true, S.speech ? "Reading the keys. Press Escape to leave the puzzle, or any other key to go on." : ""); }
+// The word list: W opens it, the arrows go from word to word, W or Escape goes back to the letters.
+const inWords = () => !!G && !G.over && wordEls.includes(document.activeElement);
+function toWord(w, open) { const b = wordEls.find(b => b._w === w), ev = G.look(open ? null : w); b.focus(); if (S.speech) run(ev); else if (open) say(ev[0].say, true); }
+function leaveWordList() { const ev = G.go(G.r, G.c, true); toGrid(); if (S.speech) run(ev); }
+function wordListKey(k) {   // true if it was used
+  if (k === "w") { leaveWordList(); return true; }
+  const to = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: "first", End: "last" }[k]; if (!to) return false;
+  const w = G.nextWord(document.activeElement._w, to); if (w) toWord(w); else { play("bump"); say(to > 0 ? "Last word." : "First word.", true); } return true;
+}
 function gameKey(e) {   // a key in a puzzle; true if it was used
-  const k = e.key, m = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k], on = gridEl.contains(document.activeElement); let ev = null, letter = false;
+  const k = e.key, m = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k], on = gridEl.contains(document.activeElement), isW = k.toLowerCase() === "w"; let ev = null, letter = false;
+  if (G.over && isW) return true;
+  if (inWords() && wordListKey(isW && !e.shiftKey ? "w" : isW ? "" : k)) return true;
   if (m) { ev = G.move(...m); letter = true; }
   else if (k === " " || k === "Enter") { if (!on && document.activeElement !== document.body) return false; if (e.repeat) return true; ev = G.mark(); }
   else if (k === "Home") { ev = G.go(G.r, 0); letter = true; } else if (k === "End") { ev = G.go(G.r, G.p.size - 1); letter = true; }
@@ -243,6 +254,7 @@ function gameKey(e) {   // a key in a puzzle; true if it was used
   else if (k === "Backspace") ev = G.cancel();
   else if (k === "9") { toGrid(); keysHelp(); return true; }
   else if (/^[0-8]$/.test(k)) ev = [() => G.spell(), () => G.line("row"), () => G.line("column"), () => G.line("down"), () => G.line("up"), () => G.around(), () => G.where(), () => G.list(), () => G.hint()][+k]();
+  else if (isW && !e.shiftKey) { toWord(G.left()[0], true); return true; }
   else if (/^[a-zA-Z]$/.test(k)) ev = G.jump(k, e.shiftKey);
   if (!ev) return false;
   if (G.over) { run(ev); return true; }
@@ -337,7 +349,7 @@ function helpPage() { const spec = PAGES.help(save(), !signedIn); spec.here = ["
 // ---- Keys (Windows, or a keyboard on a phone or tablet) ---------------------------------------------------
 document.addEventListener("keydown", e => {
   wakeUp();
-  if (e.key === "Escape") { hush(); if (backFn) { e.preventDefault(); backFn(); } return; }
+  if (e.key === "Escape") { hush(); if (inWords()) { e.preventDefault(); leaveWordList(); return; } if (backFn) { e.preventDefault(); backFn(); } return; }
   if (e.key === "F1") { e.preventDefault(); if (pageId !== "help") helpPage(); return; }
   if (e.key === "F2") { e.preventDefault(); setReader(S.speech); return; }
   if (e.key === "F3") { e.preventDefault(); S.sounds = !S.sounds; persist(); say(S.sounds ? "Sound effects on." : "Sound effects off.", true); return; }

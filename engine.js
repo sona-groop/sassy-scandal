@@ -4,7 +4,7 @@
 // "say" is a list of pieces: plain words, or { l: "CAT" } for letters read out one by one.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 "use strict";
-var VERSION = "1.8.0";
+var VERSION = "1.9.1";
 var PER_LEVEL = 800;
 var LEVELS = {
   easy: { name: "Easy", size: 8, count: 6, min: 3, max: 6, dirs: [[0, 1], [1, 0]], how: "Words go across and down." },
@@ -132,7 +132,8 @@ function totalStars(save) { return LEVEL_IDS.reduce(function (n, l) { return n +
 function gameStars(save) { var n = 0; for (var g in save.games) for (var l in save.games[g]) { var r = save.games[g][l]; n += r.o || 0; for (var k in r.d || {}) n += r.d[k]; } return n; }
 function nextPuzzle(save, level, after) { for (var i = 0; i < PER_LEVEL; i++) { var n = ((after || 0) + i) % PER_LEVEL + 1; if (!save.done[level][n]) return n; } return 0; }
 function dayKey(date) { var d = date || new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-function puzzleOfTheDay(date) { var k = dayKey(date), rng = makeRng(seedOf("day " + k)); return [LEVEL_IDS[Math.floor(rng() * LEVEL_IDS.length)], 1 + Math.floor(rng() * PER_LEVEL)]; }
+// Always an easy one.
+function puzzleOfTheDay(date) { var k = dayKey(date), rng = makeRng(seedOf("day " + k)); return ["easy", 1 + Math.floor(rng() * PER_LEVEL)]; }
 function timeText(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60), s = sec % 60; return (m ? plural(m, "minute") : "") + (m && s ? " and " : "") + (s || !m ? plural(s, "second") : ""); }
 
 // ---- Sass -----------------------------------------------------------------------------------------------------
@@ -266,6 +267,20 @@ Game.prototype = {
     return [{ say: t }];
   },
   list: function () { var l = this.left(); return [{ say: [plural(l.length, "word") + " left: " + l.map(function (w) { return w.show; }).join(", ") + "."] }]; },
+  // The word list, opened with W: first all the words, and then one at a time with the arrows.
+  look: function (w) {
+    var l = this.left(), t;
+    if (w) return [{ say: [w.show + ", " + (l.indexOf(w) + 1) + " of " + l.length + "."] }];
+    t = "Words to look for, " + l.length + " left: " + l.map(function (x) { return x.show; }).join(", ") + ".";
+    if (!this.looked) t += " Arrow keys go from word to word. Enter gives a hint. W goes back to the letters.";
+    this.looked = true; return [{ say: [t] }];
+  },
+  // The word that key goes to from word w (which may be found by now); nothing at either end.
+  nextWord: function (w, key) {
+    var l = this.left(), all = this.p.words, at = all.indexOf(w);
+    if (key === "first") return l[0]; if (key === "last") return l[l.length - 1];
+    return key > 0 ? l.filter(function (x) { return all.indexOf(x) > at; })[0] : l.filter(function (x) { return all.indexOf(x) < at; }).pop();
+  },
   // Spells the next word that is left, a new one each time.
   spell: function () { var l = this.left(); if (!l.length) return []; this.speller = ((this.speller === undefined ? -1 : this.speller) + 1) % l.length; var w = l[this.speller]; return [{ say: [w.show + ".", { l: w.w }] }]; },
   // Three helps for each word: where it starts, which way it goes, and then the whole word.

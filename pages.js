@@ -7,7 +7,8 @@ var WELCOME = "Word searches with attitude, for blind and sighted players. 3,200
 var HELP_KEYS = [
   "Arrow keys: move one letter and hear it.",
   "Space or Enter: press on the first letter of a word, then go to the last letter and press again. Either end can be first.",
-  "Any letter from A to Z: jump to the next one of that letter. Hold Shift to go back to the one before.",
+  "W: the list of words to look for. The arrow keys go from word to word, and Enter gives a hint. Press W or Escape to go back to the letters.",
+  "Any other letter from A to Z: jump to the next one of that letter. Hold Shift to go back to the one before. To jump to a W, hold Shift and press W.",
   "1: read the whole row. 2: read the whole column. 3: read the slanting line that goes down to the right. 4: read the slanting line that goes up to the right. Press the same number again to hear the line backwards.",
   "5: hear the letters all around you. 6: where am I. 7: the words that are left. 8: a hint. 9: hear this help for the keys. 0: spell a word that is left, and the next one each time you press it.",
   "Home and End: the first and last letter of the row. Page Up and Page Down: the top and bottom of the column.",
